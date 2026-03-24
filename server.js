@@ -63,11 +63,12 @@ app.get('/api/users/:firebaseId', async (req, res) => {
 
 app.put('/api/users/:firebaseId', async (req, res) => {
     try {
-        const { username, dob } = req.body;
+        const { username, dob, email } = req.body;
+        // Use findOneAndUpdate with upsert: true to create if not exists
         const user = await User.findOneAndUpdate(
             { firebaseId: req.params.firebaseId },
-            { username, dob },
-            { new: true }
+            { $set: { username, dob, email } },
+            { new: true, upsert: true, setDefaultsOnInsert: true }
         );
         res.json(user);
     } catch (error) {
@@ -83,6 +84,7 @@ app.put('/api/users/:firebaseId/points', async (req, res) => {
             { $inc: { points: points } },
             { new: true }
         );
+        if (!user) return res.status(404).json({ message: 'User not found' });
         res.json(user);
     } catch (error) {
         res.status(500).json({ error: error.message });
@@ -100,13 +102,11 @@ app.put('/api/users/:firebaseId/progress', async (req, res) => {
 
         const courseIndex = user.enrolledCourses.findIndex(c => c.courseId === courseId);
         if (courseIndex > -1) {
-            // Update existing progress if the new progress is higher
             if (progress > user.enrolledCourses[courseIndex].progress) {
                 user.enrolledCourses[courseIndex].progress = progress;
             }
             user.enrolledCourses[courseIndex].lastLesson = lastLesson;
         } else {
-            // Enroll in new course
             user.enrolledCourses.push({ courseId, progress, lastLesson });
         }
 
